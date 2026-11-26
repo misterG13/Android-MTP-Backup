@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily Android MTP backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=5m
+AccuracySec=1m
+Unit=android-mtp-backup.service
+
+[Install]
+WantedBy=timers.target

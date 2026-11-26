@@ -1,0 +1,7 @@
+[Unit]
+Description=Incremental USB-MTP backup of Android shared storage
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/path/to/Android-MTP-Backup/android-mtp-backup.sh
