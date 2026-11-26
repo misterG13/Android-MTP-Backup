@@ -82,17 +82,19 @@ die_partial()    { printf "${FAIL_COLOR}[FAIL]${RESET} %s\n" "$*" >&2; exit 7; }
 # open). fuser/ps are diagnostics only and degrade gracefully if absent.
 die_locked() {
 	local pids="" p
+	local -a holders=()
 	if command -v fuser >/dev/null 2>&1; then
 		for p in $(fuser "$BACKUP_ROOT/.lock" 2>/dev/null | tr -cs '0-9' ' '); do
 			[ "$p" = "$$" ] && continue
+			holders+=("$p")
 			pids="$pids $p"
 		done
 	fi
-	if [ -n "${pids// /}" ]; then
+	if [ ${#holders[@]} -gt 0 ]; then
 		say ''
 		warn "Lock holder process(es) (PID:$pids) — kill if a previous run was interrupted:"
 		if command -v ps >/dev/null 2>&1; then
-			ps -o pid,etime,stat,comm -p $pids 2>/dev/null | sed 's/^/    /' >&2 || true
+			ps -o pid,etime,stat,comm -p "${holders[@]}" 2>/dev/null | sed 's/^/    /' >&2 || true
 		fi
 	fi
 	die "Another backup run is already in progress."
@@ -127,7 +129,7 @@ require_writable_lock() {
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
 	refuse_root
 	ensure_dir "$BACKUP_ROOT"
-	for tool in rsync timeout flock sha256sum tee mktemp; do
+	for tool in rsync timeout flock sha256sum tee mktemp find; do
 		need "$tool"
 	done
 fi
@@ -248,7 +250,7 @@ urldecode() {
 	while [ -n "$s" ]; do
 		case "$s" in
 		%[0-9A-Fa-f][0-9A-Fa-f]*)
-			printf -v byte "\\x${s:1:2}"
+			printf -v byte '%b' "\\x${s:1:2}"
 			out="$out$byte"
 			s="${s:3}" ;;
 		*)
@@ -443,7 +445,8 @@ mtp_backup_device() {
 }
 
 start_run_log() {
-	local name="$1" logdir="$BACKUP_ROOT/$name/$LOG_SUBDIR"
+	local name="$1" logdir
+	logdir="$BACKUP_ROOT/$name/$LOG_SUBDIR"
 	ensure_dir "$logdir"
 	RUN_LOG="$logdir/run-$(date +%Y%m%d-%H%M%S).log"
 	: >"$RUN_LOG" || die "Cannot create run log '$RUN_LOG'."
@@ -455,10 +458,11 @@ start_run_log() {
 
 prune_run_logs() {
 	[ -n "$RUN_LOG" ] || return 0
-	ls -1t "$(dirname "$RUN_LOG")"/run-*.log 2>/dev/null |
-		tail -n +$((KEEP_RUN_LOGS + 1)) |
-		while IFS= read -r f; do
-			rm -f -- "$f"
+	find "$(dirname "$RUN_LOG")" -maxdepth 1 -type f -name 'run-*.log' \
+		-printf '%T@ %p\n' 2>/dev/null |
+		sort -rn | tail -n +$((KEEP_RUN_LOGS + 1)) |
+		while IFS= read -r line; do
+			rm -f -- "${line#* }"
 		done
 }
 
