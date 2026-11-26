@@ -185,6 +185,12 @@ so no `>>` redirect is needed.
   never deletes a lock it does not own.
 - **"not enough free space"** — free up room on the destination volume or
   lower nothing (the 512 MiB watchdog is intentional).
+- **No point-in-time versioning:** changed or corrupted phone files overwrite
+  the previous copy. Files deleted on the phone are kept, but an earlier copy
+  of a modified file is not. Copy a backup tree elsewhere if snapshots matter.
+- **`.gitignore` is not tracked here.** A fresh clone has no ignore rules for
+  `backups/` (personal photos), `tests/`, or `graphify-out/`. Recreate local
+  ignore rules before staging files, or check `git status` carefully.
 - The script leaves no cleanup on the device; it is read-only with respect to
   phone storage.
 
@@ -197,6 +203,8 @@ bash tests/run.sh
 Mocked unit tests cover exit codes, abort paths, retries, delta estimates,
 device naming, logging/pruning, detection without DCIM, lock handling, signal
 cleanup, and legacy-directory migration. No phone or real transfer is needed.
+CI runs shellcheck and `bash -n` on the script; the mocked suite is local-only
+and is not part of a fresh checkout.
 
 ## License
 
